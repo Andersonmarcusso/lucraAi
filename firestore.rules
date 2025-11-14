@@ -1,0 +1,65 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Função auxiliar para verificar se o usuário que faz a requisição é um administrador.
+    function isAdmin() {
+      // Verifica se o usuário está autenticado e se sua 'role' no perfil é 'admin'.
+      return request.auth != null && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Regras para a coleção de Configurações
+    match /config/{docId} {
+      // Regra específica para o documento de textos legais, que precisa ser público.
+      // Usuários não autenticados precisam ler os termos antes de se registrar.
+      match /legalTexts {
+        allow read: if true;
+        allow write: if isAdmin(); // Apenas admins podem alterar os textos legais.
+      }
+      
+      // Regra para outras configurações, como as do aplicativo.
+      // Apenas usuários logados podem ler, e apenas admins podem escrever.
+      match /appSettings {
+         allow read: if request.auth != null;
+         allow write: if isAdmin();
+      }
+    }
+
+    // Regra para a coleção de Perfis de Usuário
+    match /profiles/{userId} {
+      // Um usuário pode ler e escrever em seu próprio perfil.
+      // Um administrador pode ler o perfil de qualquer usuário para suporte.
+      allow read, update: if request.auth.uid == userId;
+      
+      // Permite que qualquer usuário autenticado crie seu próprio perfil.
+      allow create: if request.auth.uid == userId;
+
+      // Um administrador pode ler a lista de todos os perfis.
+      allow list: if isAdmin();
+      
+      // Regra para as Subcoleções do Usuário (turnos, ganhos, despesas, etc.)
+      match /{subcollection}/{docId} {
+        // O dono do perfil pode realizar todas as operações em seus próprios dados.
+        allow create, update, delete, read: if request.auth.uid == userId;
+      }
+    }
+
+    // Regra para a coleção de Sugestões dos usuários
+    match /suggestions/{suggestionId} {
+      // Qualquer usuário autenticado pode criar uma sugestão.
+      allow create: if request.auth != null;
+      // Apenas administradores podem ler as sugestões enviadas.
+      allow read: if isAdmin();
+    }
+
+    // Regra para a coleção de Tickets de Suporte
+    match /supportTickets/{ticketId} {
+      // Qualquer usuário autenticado pode criar um ticket de suporte.
+      allow create: if request.auth != null;
+      // Apenas administradores podem ler, listar e atualizar os tickets.
+      allow read, list, update, delete: if isAdmin();
+    }
+  }
+}

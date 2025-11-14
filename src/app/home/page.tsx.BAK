@@ -1,0 +1,10 @@
+// src/app/page.tsx
+
+export default function SimpleHomeTest() {
+  return (
+    <div style={{ padding: '50px', backgroundColor: '#f0f0f0' }}>
+      <h1>SUCESSO! A PÁGINA INICIAL CARREGOU.</h1>
+      <p>O problema não era este arquivo, mas sim o ambiente.</p>
+    </div>
+  );
+}
